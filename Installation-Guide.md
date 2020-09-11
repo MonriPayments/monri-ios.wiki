@@ -90,8 +90,8 @@ if (!card.validateCard()) {
 # Usages
 
 iOS SDK supports:
-- Payment API
-- Tokens API
+- [Payment API](https://github.com/MonriPayments/monri-ios/wiki/Payment-API-Integration)
+- [Tokens API](https://github.com/MonriPayments/monri-ios/wiki/Tokens-API-Integration)
 
 Payment API is used to confirm payment directly in the app. This usually means that order's details are known at the moment of collecting card's data.
 
