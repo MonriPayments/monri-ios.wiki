@@ -1,7 +1,13 @@
-# Monri Android SDK - New Payment Integration
-Our Android libraries let you easily accept mobile payments inside any Android app.
+# Monri iOS SDK - Payment API Integration
+Our iOS libraries let you easily accept mobile payments inside any iOS app.
 
-Monri has created a Java library for Android, allowing you to easily submit payments from an Android app. With our mobile library, we address PCI compliance by eliminating the need to send card data directly to your server. Instead, our libraries send the card data directly to our servers, where we can convert them to tokens.
+Monri has created a Swift library for iOS, allowing you to easily submit payments from an iOS app.
+
+With our mobile library, we address PCI compliance by eliminating the need to send card data directly to your server.
+
+Instead, our libraries send the card data directly to our servers, where we can:
+ - confirm payment with card data
+ - or convert card data to tokens
 
 Recently we've added a new way of simplified payment integration in your app.
 
@@ -9,11 +15,11 @@ It consist of two steps:
 - create new payment on merchant's backend
 - confirm created payment on merchant's mobile application using SDK
 
-New integration is designed to guide customer through payment process in app. 
+New integration is designed to guide customer through payment process in app.
 
 It reduces integration time significantly simply by requiring implementation of two endpoints on merchant's backend.
 
-Continue following this wiki to learn how to create payment on backend.
+Continue following this wiki to learn how to create payment on the backend.
 
 ## Creating new payment on merchant's backend
 
@@ -26,6 +32,7 @@ To create payment on our backend you'll need:
 - `authenticity_token` (available on merchant's dashboard)
 
 Additionally we require following fields:
+
 |field|length|type|description|
 |---------|---------|---------|---------|
 |amount|1-11| Integer|amount is in minor units, ie. 10.24 USD is sent as 1024|
@@ -35,6 +42,7 @@ Additionally we require following fields:
 |order_info|3-100|String| short description of order being processed|
 
 Optionally we offer setting payment scenario, which can be one of:
+
 |field|length|type|description|
 |---------|---------|---------|---------|
 |scenario|enum| String| possible values are: `charge` or `add_payment_method` |
@@ -66,7 +74,7 @@ Request endpoint is `<base_url>/v2/payment/new` where base_url is:
 Payment/new response contains:
 - status: String: approved | declined
 - id: String - Unique payment identifier used to track payment flow on Monri's side. Useful for debugging if something goes wrong. Save this value in your database.
-- client_secret: String - Value you'll send to your application which then will use this secret to confirm payment using Monri Android SDK.
+- client_secret: String - Value you'll send to your application which then will use this secret to confirm payment using Monri iOS SDK.
 
 Request example in PHP:
 
@@ -92,7 +100,7 @@ curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
 $timestamp = time();
 $digest = hash('sha512', $key . $timestamp .$authenticity_token. $data_string);
 $authorization = "WP3-v2 $authenticity_token $timestamp $digest";
-            
+
 curl_setopt($ch, CURLOPT_HTTPHEADER, array(
     'Content-Type: application/json',
     'Content-Length: ' . strlen($data_string),
@@ -115,36 +123,23 @@ var_dump($response);
 
 ## Confirm payment on merchant's application
 
-After you've created payment on a backend and sent client_secret back to your application you need to confirm payment using Monri's SDK.
+After you've created payment on a backend and sent client_secret back to your application you need to confirm payment using Monri's iOS SDK.
 
 Steps:
 - ensure you have valid client_secret (created on backend using payment/new)
-- create Monri instance - this.monri = new Monri(context, monriApiOptions);
-- implement onActivityResult
-
-```java
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        // For this to work you'll need to implement interface ResultCallback<PaymentResult>
-        // onSuccess method is invoked if payment is successfully processed
-        // onError method is invoked if an error occurred during processing
-        ResultCallback<PaymentResult> callback = this;
-        final boolean monriPaymentResult = monri.onPaymentResult(requestCode, data, callback);
-        if (!monriPaymentResult) {
-            super.onActivityResult(requestCode, resultCode, data);
-        }
-    }
-```
-- result is delivered via `ResultCallback`
+- create Monri instance - self.monri = Monri(viewController, monriApiOptions);
+- implement or provide `ConfirmPaymentResultCallback`
+- result is delivered via `ConfirmPaymentResultCallback`
 - collect Customer params and create `CustomerParams` instance
 - create `TransactionParams` from `customerParams`, set other values if needed (eg override `order_info`)
 - create `ConfirmPaymentParams` from client_secret, customer params and transaction params
-- invoke `monri.confirmPayment(context, confirmPaymentParams)`
-- payment result will be returned to onActivityResult via setResult
+- invoke `monri.confirmPayment(context, confirmPaymentParams, callback)`
+- payment result will be returned in callback
 
 *NOTE* Values set in `TransactionParams` and `CustomerParams` will override those set in `payment/new` request.
 
 CustomerParams:
+
 |attribute|length|type|description|
 |---------|---------|---------|---------|
 |full_name|	3-30|	String	|buyer's full name|
@@ -158,7 +153,7 @@ CustomerParams:
 TransactionParams is used to override values set in `payment/new`.
 
 ------
-Integration example is available in SDK's example and on [this link](https://github.com/MonriPayments/monri-android/blob/master/app/src/main/java/com/monri/android/example/PaymentPickerActivity.java)
+Integration example is available in SDK's example and on [this link](https://github.com/MonriPayments/monri-ios/blob/master/app/src/main/java/com/monri/ios/example/PaymentPickerActivity.java)
 
 ## Getting payment result on merchant's backend
 
@@ -211,6 +206,7 @@ Body:
 ```
 
 Headers:
+
 |header|value|
 |------|-----|
 |accept-encoding|gzip;q=1.0,deflate;q=0.6,identity;q=0.3|
