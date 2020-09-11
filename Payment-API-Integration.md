@@ -153,11 +153,11 @@ CustomerParams:
 TransactionParams is used to override values set in `payment/new`.
 
 ------
-Integration example is available in SDK's example and on [this link](https://github.com/MonriPayments/monri-ios/blob/master/app/src/main/java/com/monri/ios/example/PaymentPickerActivity.java)
+Integration example is available in SDK's example and on [this link](https://github.com/MonriPayments/monri-ios/blob/master/Example/Monri/ViewController.swift#L70)
 
 ## Getting payment result on merchant's backend
 
-Although you can easily collect payment result directly in application via `onSuccess` call it's better to implement callback listener (WebHook) on your backend.
+Although you can easily collect payment result directly in application through callback it's better to implement callback listener (WebHook) on your backend.
 
 Requirements:
 - it must be available over the Internet
