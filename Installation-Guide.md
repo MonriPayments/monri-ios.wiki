@@ -95,8 +95,4 @@ iOS SDK supports:
 
 Payment API is used to confirm payment directly in the app. This usually means that order's details are known at the moment of collecting card's data.
 
-Tokens API is used when your application collects card data to be used later in the order process. 
-
-To read more about supported APIs visit our wiki:
-- [Payment API Integration](https://github.com/MonriPayments/monri-ios/wiki/Payment-API-Integration)
-- [Tokens API Integration](https://github.com/MonriPayments/monri-ios/wiki/Tokens-API-Integration)
+Tokens API is used when your application collects card data to be used later in the order process.
