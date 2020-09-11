@@ -87,7 +87,7 @@ if (!card.validateCard()) {
   // show errors
 }
 ```
-# Usages
+# APIs
 
 iOS SDK supports:
 - [Payment API](https://github.com/MonriPayments/monri-ios/wiki/Payment-API-Integration)
