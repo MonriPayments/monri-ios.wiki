@@ -87,83 +87,16 @@ if (!card.validateCard()) {
   // show errors
 }
 ```
-# Securely sending payment information to Monri
+# Usages
 
-```
-let card = Card(number: "4111 1111 1111 1111", cvc: "123", expMonth: 10, expYear: 2022)
-if (!card.validateCard()) {
-  // do not continue token creation
-}
-```
+iOS SDK supports:
+- Payment API
+- Tokens API
 
-## Payment api
+Payment API is used to confirm payment directly in the app. This usually means that order's details are known at the moment of collecting card's data.
 
-```swift
-// Do not forget to import Monri
-import Monri
+Tokens API is used when your application collects card data to be used later in the order process. 
 
-let monri = MonriApi(authenticityToken: authenticityToken);
-
-// 1. Prepare TokenRequest (invoke your backend)
-let tokenRequest = TokenRequest(token: "tokenvalue", digest: "digestvalue", timestamp: "timestamp")
-
-// Retrieve card from inline view or create from custom form
-var card = cardInlineView.getCard()
-
-if !card.validateCard() {
-  print("Card validation failed")
-} else {
-  monri.createToken(tokenRequest, paymentMethod: card) {
-                result in
-                switch result {
-                case .error(let error):
-                    print("An error occurred \(error)")
-                case .token(let token):
-                    print("Token received \(token)")
-                }
-            }
-}
-
-
-# Tokens api
-```swift
-// Do not forget to import Monri
-import Monri
-
-let monri = MonriApi(authenticityToken: authenticityToken);
-
-// 1. Prepare TokenRequest (invoke your backend)
-let tokenRequest = TokenRequest(token: "tokenvalue", digest: "digestvalue", timestamp: "timestamp")
-
-// Retrieve card from inline view or create from custom form
-var card = cardInlineView.getCard()
-
-if !card.validateCard() {
-  print("Card validation failed")
-} else {
-  monri.createToken(tokenRequest, paymentMethod: card) {
-                result in
-                switch result {
-                case .error(let error):
-                    print("An error occurred \(error)")
-                case .token(let token):
-                    print("Token received \(token)")
-                }
-            }
-}
-
-```
-> Authenticity token should be replaced with live authenticity token in production.
-
-## Payment API
-
-
-
-## Tokens API
-
-Using the payment token, however it was obtained, requires an API call from your server using your secret merchant key. (For security purposes, you should never embed your secret merchant key in your app.)
-
-Set up an endpoint on your server that can receive an HTTP POST call for the token. In the `onSuccess`  callback (when using your own form), you’ll need to POST the supplied token to your server. Make sure any communication with your server is  [SSL secured](https://monri.com/docs/security) to prevent eavesdropping.
-
-For more details read [Tokens API](https://github.com/MonriPayments/monri-ios/wiki/Tokens-API-Integration)
-
+To read more about supported APIs visit our wiki:
+- [Payment API Integration](https://github.com/MonriPayments/monri-ios/wiki/Payment-API-Integration)
+- [Tokens API Integration](https://github.com/MonriPayments/monri-ios/wiki/Tokens-API-Integration)
