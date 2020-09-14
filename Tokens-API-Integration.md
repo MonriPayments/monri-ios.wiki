@@ -3,6 +3,8 @@ Our iOS libraries let you easily accept mobile payments inside any iOS app.
 
 Monri has created a Swift library for iOS, allowing you to easily submit payments from an iOS app.
 
+Before you continue read [Installation Guide](https://github.com/MonriPayments/monri-ios/wiki/Installation-Guide) if you have not already.
+
 With our mobile library, we address PCI compliance by eliminating the need to send card data directly to your server.
 
 Instead, our libraries send the card data directly to our servers, where we can:
