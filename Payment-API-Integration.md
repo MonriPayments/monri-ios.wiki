@@ -133,7 +133,7 @@ Steps:
 - collect Customer params and create `CustomerParams` instance
 - create `TransactionParams` from `customerParams`, set other values if needed (eg override `order_info`)
 - create `ConfirmPaymentParams` from client_secret, customer params and transaction params
-- check `PaymentMethodsParams`:
+- obtain `PaymentMethodsParams`:
   - For card payments: from `Card` instance via `card.toPaymentMethodParams()`
   - For crypto payments: from `DirectPayment` instance via `directPayment.toPaymentMethodParams()`
 - invoke `monri.confirmPayment(context, confirmPaymentParams, callback)`
