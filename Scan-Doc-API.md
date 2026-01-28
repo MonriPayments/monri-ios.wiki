@@ -1,5 +1,3 @@
-# Scan Doc
-
 You can now validate and extract data from credit cards using the **Scan
 Doc APIs** exposed by the **Monri SDK**.
 
@@ -12,12 +10,7 @@ Doc APIs** exposed by the **Monri SDK**.
 First initialize the API Options with data that was provided to you:
 
 ``` swift
-public init(
-    scanDocApiBaseUrl: String,
-    userKey: String,
-    subClient: String,
-    acceptTermsAndConditions: Bool
-)
+let scanDocApi = ScanDocApi(options: ScanDocApiOptions(scanDocApiBaseUrl: "REPLACE", userKey: "REPLACE", subClient: "REPLACE", acceptTermsAndConditions: true))
 ```
 
 ### Parameters
