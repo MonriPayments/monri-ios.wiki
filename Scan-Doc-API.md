@@ -15,10 +15,10 @@ let scanDocApi = ScanDocApi(options: ScanDocApiOptions(scanDocApiBaseUrl: "REPLA
 
 ### Parameters
 
--   **scanDocApiBaseUrl** -- backend base url\
--   **userKey** -- api key required by backend\
--   **subClient** -- user defined\
--   **acceptTermsAndConditions** -- set to true to enable using the
+-   **scanDocApiBaseUrl** - backend base URL
+-   **userKey** - API key required by backend
+-   **subClient** - user defined
+-   **acceptTermsAndConditions** - set to true to enable using the
     ScanDocApi functionalities such as analysis of the images
 
 With this initialized, you can call either `validateScannedCard` or
@@ -40,10 +40,10 @@ public func validateScannedCard(
 ```
 
 The method accepts an array of `UIImage` objects and configuration which
-is optional.\
-If you do not configure it yourself, default values are used.\
+is optional.
+If you do not configure it yourself, default values are used.
 By using the default configuration, you accept terms and conditions by
-ScanDoc which includes analysis of the images.\
+ScanDoc which includes analysis of the images.
 The images are not stored on the backend by default.
 
 The result is `ScanDocValidationResponse` in case of success or `Error`
@@ -65,22 +65,22 @@ public struct ScanDocValidationResponse: Codable {
 
 ### Parameters
 
--   **transactionID** -- id of the validation call\
--   **uploadedAt** -- time of the request\
--   **productName** -- ScanApp version\
--   **errors** -- descriptions of errors that occurred\
--   **warnings** -- descriptions of warnings that occurred\
--   **status** -- response status code\
--   **method** -- specifies which method was called\
--   **infoCode** -- see list of possible validation info codes here\
--   **keypoints** -- list of coordinates indicating document corners\
--   **detectedBlurValue** -- values representing detected bluriness on
-    the image\
--   **validated** -- if image was successfully validated\
--   **analysisTime** -- analysis duration in miliseconds\
--   **index** -- returns index of best image, if multiple images were
-    sent\
--   **info** -- additional info
+-   **transactionID** - id of the validation call
+-   **uploadedAt** - time of the request
+-   **productName** - ScanApp version
+-   **errors** - descriptions of errors that occurred
+-   **warnings** - descriptions of warnings that occurred
+-   **status** - response status code
+-   **method** - specifies which method was called
+-   **infoCode** - see list of possible validation info codes here
+-   **keypoints** - list of coordinates indicating document corners
+-   **detectedBlurValue** - values representing detected bluriness on
+    the image
+-   **validated** - if image was successfully validated
+-   **analysisTime** - analysis duration in miliseconds
+-   **index** - returns index of best image, if multiple images were
+    sent
+-   **info** - additional info
 
 ------------------------------------------------------------------------
 
@@ -107,14 +107,14 @@ compression, this is done internally in the Monri SDK.
 
 ### Extraction Configuration Parameters
 
--   **imageCropped** -- whether the image being sent is already cropped\
--   **shouldReturnDocumentImage** -- whether the cropped image of the
-    card should be returned\
--   **skipImageSizeCheck** -- if set to true, any problems tied to low
+-   **imageCropped** - whether the image being sent is already cropped
+-   **shouldReturnDocumentImage** - whether the cropped image of the
+    card should be returned
+-   **skipImageSizeCheck** - if set to true, any problems tied to low
     image resolution will be added to warnings list and will not raise a
-    BAD REQUEST 400 response\
--   **canStoreImages** -- allows the backend to store images\
--   **dontUseValidation** -- if set to false, the service runs one
+    BAD REQUEST 400 response
+-   **canStoreImages** - allows the backend to store images
+-   **dontUseValidation** - if set to false, the service runs one
     validation call prior to extraction and terminates the transaction
     if the image is inadequate
 
@@ -136,22 +136,22 @@ public struct ScanDocExtractionResponse: Codable {
 
 ### Parameters
 
--   **transactionID** -- id of the validation call\
--   **uploadedAt** -- time of the request\
--   **productName** -- ScanApp version\
--   **errors** -- descriptions of errors that occurred\
--   **warnings** -- descriptions of warnings that occurred\
--   **status** -- response status code\
--   **method** -- specifies which method was called\
--   **infoCode** -- see list of possible validation info codes here\
--   **keypoints** -- list of coordinates indicating document corners\
--   **detectedBlurValue** -- values representing detected bluriness on
-    the image\
--   **validated** -- if image was successfully validated\
--   **analysisTime** -- analysis duration in miliseconds\
--   **index** -- returns index of best image, if multiple images were
-    sent\
--   **info** -- additional info
+-   **transactionID** - id of the validation call
+-   **uploadedAt** - time of the request
+-   **productName** - ScanApp version
+-   **errors** - descriptions of errors that occurred\
+-   **warnings** - descriptions of warnings that occurred
+-   **status** - response status code
+-   **method** - specifies which method was called
+-   **infoCode** - see list of possible validation info codes here
+-   **keypoints** - list of coordinates indicating document corners
+-   **detectedBlurValue** - values representing detected bluriness on
+    the image
+-   **validated** - if image was successfully validated
+-   **analysisTime** - analysis duration in miliseconds
+-   **index** - returns index of best image, if multiple images were
+    sent
+-   **info** - additional info
 
 ------------------------------------------------------------------------
 
@@ -166,6 +166,6 @@ extraction.
 ## Sources & Documentation
 
 -   Anti-blur procedure:
-    https://scandoc.readme.io/reference/anti-blur-procedure-copy\
--   Official ScanDoc AI docs: https://scandoc.readme.io/reference/\
+    https://scandoc.readme.io/reference/anti-blur-procedure-copy
+-   Official ScanDoc AI docs: https://scandoc.readme.io/reference/
 -   Example implementation available on Monri SDK GitHub
