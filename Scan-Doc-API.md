@@ -1,37 +1,46 @@
-You can now validate and extract data from credit cards using the **Scan
-Doc APIs** exposed by the **Monri SDK**.
+# ScanDoc API – Monri SDK
+
+Validate and extract credit card data via the **ScanDoc APIs** in the **Monri SDK**.
 
 **Minimum iOS version:** iOS 12
 
-------------------------------------------------------------------------
+---
+
+## Overview
+
+The SDK has integrated API calls for validation and extraction of card images in real time.
+
+---
 
 ## Configuration
 
-First initialize the API Options with data that was provided to you:
+Initialize with your provided credentials:
 
-``` swift
-let scanDocApi = ScanDocApi(options: ScanDocApiOptions(scanDocApiBaseUrl: "REPLACE", userKey: "REPLACE", subClient: "REPLACE", acceptTermsAndConditions: true))
+```swift
+let scanDocApi = ScanDocApi(options: ScanDocApiOptions(
+    scanDocApiBaseUrl: "REPLACE",
+    userKey: "REPLACE",
+    subClient: "REPLACE",
+    acceptTermsAndConditions: true
+))
 ```
 
-### Parameters
+| Parameter | Description |
+|---|---|
+| `scanDocApiBaseUrl` | Backend base URL |
+| `userKey` | API key |
+| `subClient` | User-defined identifier |
+| `acceptTermsAndConditions` | Must be `true` to enable image analysis |
 
--   **scanDocApiBaseUrl** - backend base URL
--   **userKey** - API key required by backend
--   **subClient** - user defined
--   **acceptTermsAndConditions** - set to true to enable using the
-    ScanDocApi functionalities such as analysis of the images
+Once initialized, you can call `validateScannedCard` or `extractScannedCard`.
 
-With this initialized, you can call either `validateScannedCard` or
-`extractScannedCard`.
+---
 
-------------------------------------------------------------------------
+## Validation
 
-## Validate Extracted Card
+Capture at least **3 photos** and send them for validation.
 
-This should be configured to take photo at least three times and send
-for validation.
-
-``` swift
+```swift
 public func validateScannedCard(
     scannedCardImages: [UIImage],
     validationSettings: ScanDocValidationConfiguration? = nil,
@@ -39,17 +48,9 @@ public func validateScannedCard(
 )
 ```
 
-The method accepts an array of `UIImage` objects and configuration which
-is optional.
-If you do not configure it yourself, default values are used.
-By using the default configuration, you accept terms and conditions by
-ScanDoc which includes analysis of the images.
-The images are not stored on the backend by default.
+Returns `ScanDocValidationResponse` on success, or `Error` on failure.
 
-The result is `ScanDocValidationResponse` in case of success or `Error`
-in case of failure.
-
-``` swift
+```swift
 public struct ScanDocValidationResponse: Codable {
     public let transactionID, uploadedAt, productName: String?
     public let errors, warnings: [String]?
@@ -63,32 +64,23 @@ public struct ScanDocValidationResponse: Codable {
 }
 ```
 
-### Parameters
+| Field | Description |
+|---|---|
+| `transactionID` | Unique ID for this call |
+| `validated` | Whether the image passed validation |
+| `keypoints` | Document corner coordinates |
+| `index` | Index of the best image (when multiple sent) |
+| `infoCode` | Validation result code |
+| `analysisTime` | Duration in milliseconds |
+| `errors` / `warnings` | Issue descriptions |
 
--   **transactionID** - id of the validation call
--   **uploadedAt** - time of the request
--   **productName** - ScanApp version
--   **errors** - descriptions of errors that occurred
--   **warnings** - descriptions of warnings that occurred
--   **status** - response status code
--   **method** - specifies which method was called
--   **infoCode** - see list of possible validation info codes here
--   **keypoints** - list of coordinates indicating document corners
--   **detectedBlurValue** - values representing detected bluriness on
-    the image
--   **validated** - if image was successfully validated
--   **analysisTime** - analysis duration in miliseconds
--   **index** - returns index of best image, if multiple images were
-    sent
--   **info** - additional info
-
-------------------------------------------------------------------------
+---
 
 ## Extraction
 
-The extract method requires an `UIImage` that was taken with the camera:
+Pass a single `UIImage` captured from the camera. No pre-processing needed — the SDK handles resizing and compression internally.
 
-``` swift
+```swift
 public func extractScannedCard(
     scannedCardImage: UIImage,
     extractionConfiguration: ScanDocExtractionConfiguration? = nil,
@@ -96,32 +88,19 @@ public func extractScannedCard(
 )
 ```
 
-The method accepts an image and configuration which is optional.\
-If you do not configure it yourself, default values are used.\
-By using the default configuration, you accept terms and conditions by
-ScanDoc which includes analysis of the images.\
-The images are not stored on the backend by default.
+**Configuration options** (all optional):
 
-You do not need to do image manipulation, such as resizing or
-compression, this is done internally in the Monri SDK.
+| Parameter | Description |
+|---|---|
+| `imageCropped` | Set `true` if image is already cropped |
+| `shouldReturnDocumentImage` | Return cropped card image in response |
+| `skipImageSizeCheck` | Downgrade resolution errors to warnings |
+| `canStoreImages` | Allow backend to store images |
+| `dontUseValidation` | Set `false` to run a validation check before extraction |
 
-### Extraction Configuration Parameters
+Returns `ScanDocExtractionResponse` on success, or `Error` on failure.
 
--   **imageCropped** - whether the image being sent is already cropped
--   **shouldReturnDocumentImage** - whether the cropped image of the
-    card should be returned
--   **skipImageSizeCheck** - if set to true, any problems tied to low
-    image resolution will be added to warnings list and will not raise a
-    BAD REQUEST 400 response
--   **canStoreImages** - allows the backend to store images
--   **dontUseValidation** - if set to false, the service runs one
-    validation call prior to extraction and terminates the transaction
-    if the image is inadequate
-
-The response is `ScanDocExtractionResponse` in case of success, or an
-`Error` in case of failure.
-
-``` swift
+```swift
 public struct ScanDocExtractionResponse: Codable {
     public let transactionID, uploadedAt, productName: String?
     public let errors, warnings: [String]?
@@ -134,38 +113,39 @@ public struct ScanDocExtractionResponse: Codable {
 }
 ```
 
-### Parameters
+Response fields follow the same structure as `ScanDocValidationResponse`, with the addition of `data` (extracted card data) and `imageData` (cropped card image, if requested).
 
--   **transactionID** - id of the validation call
--   **uploadedAt** - time of the request
--   **productName** - ScanApp version
--   **errors** - descriptions of errors that occurred\
--   **warnings** - descriptions of warnings that occurred
--   **status** - response status code
--   **method** - specifies which method was called
--   **infoCode** - see list of possible validation info codes here
--   **keypoints** - list of coordinates indicating document corners
--   **detectedBlurValue** - values representing detected bluriness on
-    the image
--   **validated** - if image was successfully validated
--   **analysisTime** - analysis duration in miliseconds
--   **index** - returns index of best image, if multiple images were
-    sent
--   **info** - additional info
+---
 
-------------------------------------------------------------------------
+## Implementation Guide & Best Practices
 
-## Important Notes
+The recommended approach is a continuous validation loop — keep validating until the camera is focused and the card is well-positioned, then trigger extraction automatically.
 
-Image validation is not required, however it is recommended.\
-The extraction call can be configured to perform validation prior to
-extraction.
+### Flow Overview
 
-------------------------------------------------------------------------
+1. **Start the camera** and launch a timer that fires every **10ms**. On each tick:
+   - Capture a **validation frame** at 384×384
+   - Capture a **full frame** at native video resolution
+   - Send the validation frame to `/validation/` along with the current `BlurValues` list (blur values collected from previous responses)
 
-## Sources & Documentation
+2. **Handle the validation response** based on `infoCode`:
 
--   Anti-blur procedure:
-    https://scandoc.readme.io/reference/anti-blur-procedure-copy
--   Official ScanDoc AI docs: https://scandoc.readme.io/reference/
--   Example implementation available on Monri SDK GitHub
+| `infoCode` | Meaning | Action |
+|---|---|---|
+| `1009` | Waiting for camera to focus | Continue validating. If `detectedBlurValue` is present, append it to your local `BlurValues` list (keep the last 7–10 values). If absent, reset `BlurValues` to empty. |
+| `1000` | Validated | Immediately call `/extraction/` with the full-resolution frame captured at the same moment. |
+| Other | Positioning issue | Optionally show the `info` message to guide the user, then continue validating. See the [full list of info codes](https://scandoc.readme.io/reference/validation-info-codes-copy). |
+
+### Key Notes
+
+- Always capture the full-resolution frame **at the same tick** as the validation frame so they are temporally in sync when you pass the full frame to extraction.
+- The minimum recommended resolution for extraction is **1280×720**.
+- Keep `BlurValues` as a rolling window of the last **7–10** values — this gives the backend enough context to detect focus improvement over time.
+
+---
+
+## Resources
+
+- [Anti-blur procedure](https://scandoc.readme.io/reference/anti-blur-procedure-copy)
+- [Official ScanDoc docs](https://scandoc.readme.io/reference/)
+- Example implementation on Monri SDK GitHub
