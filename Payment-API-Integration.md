@@ -1,180 +1,432 @@
-# Monri iOS SDK - Payment API Integration
+# Monri iOS SDK – Payment API Integration
+
 Our iOS libraries let you easily accept mobile payments inside any iOS app.
 
-Monri has created a Swift library for iOS, allowing you to easily submit payments from an iOS app.
+Monri provides a Swift library for iOS that lets you submit payments from an iOS app without sending raw card data to your own servers. Card data is sent directly to Monri, where we either:
 
-With our mobile library, we address PCI compliance by eliminating the need to send card data directly to your server.
+- confirm the payment, or
+- convert the card data to a token for server-side use.
 
-Instead, our libraries send the card data directly to our servers, where we can:
- - confirm payment with card data
- - or convert card data to tokens
+This guide covers the **simplified two-step flow** that we recommend for new integrations:
 
-Recently we've added a new way of simplified payment integration in your app.
+1. **On the merchant backend** — create a new payment and obtain a `client_secret`.
+2. **In the iOS app** — confirm the created payment with the SDK using that `client_secret`.
 
-It consist of two steps:
-- create new payment on merchant's backend
-- confirm created payment on merchant's mobile application using SDK
+Once the two endpoints are in place, the same SDK call confirms the payment regardless of payment method (new card, saved card, Apple Pay, or direct payment).
 
-New integration is designed to guide customer through payment process in app.
+---
 
-It reduces integration time significantly simply by requiring implementation of two endpoints on merchant's backend.
+## Requirements
 
-Continue following this wiki to learn how to create payment on the backend.
+- iOS app integrating the [Monri iOS SDK](https://github.com/MonriPayments/monri-ios)
+- A backend able to make outbound HTTPS calls
+- From the Monri merchant dashboard:
+  - `merchant_key`
+  - `authenticity_token`
+- (Optional) A publicly reachable HTTPS callback (WebHook) URL configured on the dashboard if you want server-side notifications when payments complete
 
-## Creating new payment on merchant's backend
+---
 
-This step is preferably executed when you have enough information to create customer's order.
+## Step 1 — Create the payment on the merchant backend
 
-For simplicity we'll show example using [curl](https://curl.haxx.se/) in PHP.
+This step is normally executed once you have enough information to create the customer's order (cart total, currency, etc.).
 
-To create payment on our backend you'll need:
-- `merchant_key` (available on merchant's dashboard)
-- `authenticity_token` (available on merchant's dashboard)
+### Endpoint
 
-Additionally we require following fields:
-
-|field|length|type|description|
-|---------|---------|---------|---------|
-|amount|1-11| Integer|amount is in minor units, ie. 10.24 USD is sent as 1024|
-|order_number|2-40|String| unique order identifier|
-|currency|3|String| One of supported currencies (BAM, HRK, EUR, USD, CHF etc)|
-|transaction_type|enum|String|possible values are: `authorize` or `purchase`|
-|order_info|3-100|String| short description of order being processed|
-
-Optionally we offer setting payment scenario, which can be one of:
-
-|field|length|type|description|
-|---------|---------|---------|---------|
-|scenario|enum| String| possible values are: `charge` or `add_payment_method` |
-
-Scenario `charge` charges customer amount. Depending on `transaction_type` amount is reserved (authorize) or captured (purchase).
-
-Scenario `add_payment_method` provides simple way to implement 'Save card for future payments' functionality.
-
-For request authentication we use `Authorization` header created from:
-- authorization schema: String = `WP3-v2`
-- authenticity_token: String = value from merchant's configuration
-- timestamp: Integer = unix timestamp (eg PHP's time())
-- digest: String = sha512(merchant_key + timestamp + authenticity_token + body_as_string)
-
-Parts above are joined by space, so `Authorization` header should be in this form:
-
-`Authorization: schema authenticity_token timestamp digest`
-
-Example: `Authorization: WP3-v2 abc...def 1585229134 314d32d1...0b49`
-
-
-
-Request endpoint is `<base_url>/v2/payment/new` where base_url is:
-- `https://ipgtest.monri.com` for TEST environment
-- `https://ipg.monri.com` for PROD environment
-
-*TIP*: Parametrize merchant_key, authenticity_token and base_url so it can be easily changed when you are ready for production environment.
-
-Payment/new response contains:
-- status: String: approved | declined
-- id: String - Unique payment identifier used to track payment flow on Monri's side. Useful for debugging if something goes wrong. Save this value in your database.
-- client_secret: String - Value you'll send to your application which then will use this secret to confirm payment using Monri iOS SDK.
-
-Request example in PHP:
-
-```php
-$data = [
-  "amount" => 100,
-  // unique order identifier
-  "order_number" => 'random'. time(),
-  "currency" => "EUR",
-  "transaction_type" => "purchase",
-  "order_info" => "Create payment session order info",
-  "scenario" => 'charge'
-];
-$body_as_string = Json::encode($data); // use php's standard library equivalent if Json::encode is not available in your code
-$base_url = 'https://ipgtest.monri.com'; // parametrize this value
-$ch = curl_init($base_url . '/v2/payment/new');
-curl_setopt($ch, CURLOPT_CUSTOMREQUEST, "POST");
-curl_setopt($ch, CURLOPT_POSTFIELDS, $body_as_string);
-curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 1);
-curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-
-$timestamp = time();
-$digest = hash('sha512', $key . $timestamp .$authenticity_token. $data_string);
-$authorization = "WP3-v2 $authenticity_token $timestamp $digest";
-
-curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-    'Content-Type: application/json',
-    'Content-Length: ' . strlen($data_string),
-    'Authorization: '.$authorization
-  )
-);
-
-$result = curl_exec($ch);
-
-if (curl_errno($ch)) {
-  curl_close($ch);
-  $response = ['client_secret' => null, 'status' => 'declined', 'error' => curl_error($ch)];
-} else {
-  curl_close($ch);
-  $response = ['status' => 'approved', 'client_secret' => Json::decode($result)['client_secret']];
-}
-
-var_dump($response);
+```
+POST <base_url>/v2/payment/new
 ```
 
-## Confirm payment on merchant's application
+| Environment | base_url |
+|---|---|
+| TEST | `https://ipgtest.monri.com` |
+| PROD | `https://ipg.monri.com` |
 
-After you've created payment on a backend and sent client_secret back to your application you need to confirm payment using Monri's iOS SDK.
+> **Tip:** parametrise `merchant_key`, `authenticity_token` and `base_url` so they can be swapped when moving from test to production.
 
-Steps:
-- ensure you have valid client_secret (created on backend using payment/new)
-- create Monri instance - self.monri = Monri(viewController, monriApiOptions);
-- implement or provide `ConfirmPaymentResultCallback`
-- result is delivered via `ConfirmPaymentResultCallback`
-- collect Customer params and create `CustomerParams` instance
-- create `TransactionParams` from `customerParams`, set other values if needed (eg override `order_info`)
-- create `ConfirmPaymentParams` from client_secret, customer params and transaction params
-- obtain `PaymentMethodsParams`:
-  - For card payments: from `Card` instance via `card.toPaymentMethodParams()`
-  - For crypto payments: from `DirectPayment` instance via `directPayment.toPaymentMethodParams()`
-- invoke `monri.confirmPayment(context, confirmPaymentParams, callback)`
-- payment result will be returned in callback
+### Required fields
 
-*NOTE* Values set in `TransactionParams` and `CustomerParams` will override those set in `payment/new` request.
+| Field | Length | Type | Description |
+|---|---|---|---|
+| `amount` | 1–11 | Integer | Amount in **minor units**, e.g. 10.24 USD → `1024` |
+| `order_number` | 2–40 | String | Unique order identifier |
+| `currency` | 3 | String | One of supported currencies (BAM, HRK, EUR, USD, CHF, …) |
+| `transaction_type` | enum | String | `authorize` or `purchase` |
+| `order_info` | 3–100 | String | Short description of the order |
 
-CustomerParams:
+### Optional fields
 
-|attribute|length|type|description|
-|---------|---------|---------|---------|
-|full_name|	3-30|	String	|buyer's full name|
-|address|	3-100|	String	|buyer's address|
-|city|	3-30	|String	|buyer's city|
-|zip|	3-9	|String	|buyer's zip|
-|country|	2|	String	|buyer's country - [ISO two letter code](https://en.wikipedia.org/wiki/ISO_3166-1)|
-|phone|	3-30	|String	|buyer's phone|
-|email|	3-100	|String	|buyer's email|
+| Field | Length | Type | Description |
+|---|---|---|---|
+| `scenario` | enum | String | `charge` or `add_payment_method` |
 
-TransactionParams is used to override values set in `payment/new`.
+- `charge` — charges the customer. Depending on `transaction_type` the amount is either reserved (`authorize`) or captured (`purchase`).
+- `add_payment_method` — implements "Save card for future payments" without an immediate charge.
 
-------
-Integration example is available in SDK's example and on [this link](https://github.com/MonriPayments/monri-ios/blob/master/Example/Monri/ViewController.swift#L70)
+### Authentication
 
-## Getting payment result on merchant's backend
+All requests are authenticated using a custom `Authorization` header:
 
-Although you can easily collect payment result directly in application through callback it's better to implement callback listener (WebHook) on your backend.
+```
+Authorization: WP3-v2 <authenticity_token> <timestamp> <digest>
+```
 
-Requirements:
-- it must be available over the Internet
-- it must be secured (HTTPS)
-- it must be set in merchant's setup on Monri's dashboard (if you are not able to set this value contact support@monri.com)
+Where:
 
-How it works:
-- upon transaction processing and approval we'll send POST request to callback endpoint defined in merchant's settings
-- validate received request to check if it's from us
-- update/deliver order
+- `timestamp` is the current Unix timestamp (e.g. PHP's `time()`).
+- `digest = sha512(merchant_key + timestamp + authenticity_token + body_as_string)`.
 
-Example of POST request sent to callback endpoint:
+Example header:
 
-Body:
+```
+Authorization: WP3-v2 abc...def 1585229134 314d32d1...0b49
+```
+
+### Response
+
+| Field | Type | Description |
+|---|---|---|
+| `status` | String | `approved` or `declined` |
+| `id` | String | Unique payment identifier on Monri's side. **Persist this** for tracking and debugging. |
+| `client_secret` | String | The value to send back to the iOS app. The SDK uses it to confirm the payment. |
+
+### Example (Swift, from the SDK example app)
+
+The SDK example app contains a working reference implementation in [`Example/Monri/OrdersRepository.swift`](https://github.com/MonriPayments/monri-ios/blob/master/Example/Monri/OrdersRepository.swift). It uses [Alamofire](https://github.com/Alamofire/Alamofire) for the HTTP request and `CryptoKit` for the SHA-512 digest, and decodes the response into a small `NewPaymentResponse` model.
+
+> **Important:** in production, this call **must run on your backend**, not in the app. `merchant_key` is a secret and must never be shipped in an iOS binary. The Swift example below is provided so you can run the example app end-to-end against the TEST environment without standing up a backend first; treat it as a reference for what the equivalent server-side request looks like.
+
+`OrdersRepository.swift`:
+
+```swift
+import Foundation
+import Alamofire
+import CryptoKit
+import Monri
+
+public class OrdersRepository {
+
+    public let authenticityToken: String
+    private let key: String          // merchant_key – server-side secret
+    private let merchantID: String
+
+    public init(authenticityToken: String, key: String, merchantID: String) {
+        self.authenticityToken = authenticityToken
+        self.key = key
+        self.merchantID = merchantID
+    }
+
+    var apiOptions: MonriApiOptions {
+        MonriApiOptions(
+            authenticityToken: authenticityToken,
+            developmentMode: true,
+            merchantID: merchantID
+        )
+    }
+
+    public func createPayment(_ callback: @escaping (NewPaymentResponse?) -> Void) {
+        let timestamp   = Int(Date().timeIntervalSince1970)
+        let orderNumber = "random\(timestamp)"
+
+        let parameters: [String: Any] = [
+            "amount": 100,
+            "order_number": orderNumber,
+            "currency": "EUR",
+            "transaction_type": "purchase",
+            "order_info": "Create payment session order info",
+            "scenario": "charge"
+        ]
+
+        guard let bodyData   = try? JSONSerialization.data(withJSONObject: parameters, options: []),
+              let bodyString = String(data: bodyData, encoding: .utf8) else {
+            callback(nil)
+            return
+        }
+
+        // digest = sha512(merchant_key + timestamp + authenticity_token + body_as_string)
+        let rawDigest = "\(key)\(timestamp)\(authenticityToken)\(bodyString)"
+        let digest    = SHA512.hash(data: Data(rawDigest.utf8))
+        let digestHex = digest.map { String(format: "%02x", $0) }.joined()
+
+        let authorizationHeader = "WP3-v2 \(authenticityToken) \(timestamp) \(digestHex)"
+
+        let headers: HTTPHeaders = [
+            "Content-Type":  "application/json",
+            "Authorization": authorizationHeader
+        ]
+
+        let url = "https://ipgtest.monri.com/v2/payment/new"
+
+        AF.request(url,
+                   method: .post,
+                   parameters: parameters,
+                   encoding: JSONEncoding.default,
+                   headers: headers)
+            .responseJSON { dataResponse in
+                guard let data = dataResponse.data,
+                      let json = (try? JSONSerialization.jsonObject(with: data, options: [])) as? [String: Any],
+                      let response = NewPaymentResponse.fromJson(json) else {
+                    callback(nil)
+                    return
+                }
+                callback(response)
+            }
+    }
+}
+```
+
+`NewPaymentResponse.swift` — the model used above:
+
+```swift
+import Foundation
+
+public class NewPaymentResponse {
+    public let clientSecret: String
+    public let status: String
+
+    public init(clientSecret: String, status: String) {
+        self.clientSecret = clientSecret
+        self.status = status
+    }
+
+    public static func fromJson(_ json: [String: Any]) -> NewPaymentResponse? {
+        guard let clientSecret = json["client_secret"] as? String,
+              let status       = json["status"] as? String else { return nil }
+        return NewPaymentResponse(clientSecret: clientSecret, status: status)
+    }
+}
+```
+
+Usage from a view controller:
+
+```swift
+let repository = OrdersRepository(
+    authenticityToken: "YOUR_AUTHENTICITY_TOKEN",
+    key: "YOUR_MERCHANT_KEY",
+    merchantID: "YOUR_APPLE_PAY_MERCHANT_ID"
+)
+
+repository.createPayment { response in
+    guard let response = response else { return }
+    let clientSecret = response.clientSecret
+    // Hand `clientSecret` to Step 2 (confirmPayment)
+}
+```
+
+Once you have the `client_secret`, hand it to Step 2 (`confirmPayment`) — that part of the flow is identical regardless of where `payment/new` was called from.
+
+---
+
+## Step 2 — Confirm the payment in the iOS app
+
+This is the easiest path: a single SDK call (`monri.confirmPayment`) handles 3-D Secure, redirect flows, and everything in between, and reports the final state back via a callback.
+
+### One-time setup
+
+Create a single `MonriApi` instance per screen (or hold one in your coordinator). The `UIViewController` you pass in is used by the SDK to present any required UI (3DS challenges, redirect web view, Apple Pay sheet, etc.).
+
+```swift
+import Monri
+
+lazy var monri: MonriApi = {
+    [unowned self] in
+    return MonriApi(
+        self.navigationController!,
+        options: MonriApiOptions(
+            authenticityToken: "YOUR_AUTHENTICITY_TOKEN",
+            developmentMode: true // false for production
+        )
+    )
+}()
+```
+
+> `developmentMode` only switches which Monri host is used (`https://ipgtest.monri.com` vs `https://ipg.monri.com`). Use `true` when your backend is calling the TEST `payment/new` endpoint.
+
+### The simplest possible flow (new card)
+
+This is the same flow used by the example app's `confirmPayment` IBAction (`Example/Monri/ViewController.swift`):
+
+```swift
+@IBAction func payNow(_ sender: Any) {
+    let card = Card(
+        number: "4341 7920 0000 0044",
+        cvc: "123",
+        expMonth: 12,
+        expYear: 2027
+    )
+
+    guard card.validateCard() else {
+        alert("Card validation failed")
+        return
+    }
+
+    repository.createPayment { [weak self] response in
+        guard let self = self, let response = response else { return }
+
+        let customerParams = CustomerParams(
+            customerUuid: nil,
+            email:    "buyer@example.com",
+            fullName: "Jane Doe",
+            address:  "Address",
+            city:     "Sarajevo",
+            zip:      "71000",
+            phone:    "+38761000111",
+            country:  "BA"
+        )
+
+        let params = ConfirmPaymentParams(
+            paymentId: response.clientSecret,
+            paymentMethod: card.toPaymentMethodParams(),
+            transaction: TransactionParams.create()
+                .set(customerParams: customerParams)
+                .set("order_info", "iOS SDK payment session")
+        )
+
+        self.monri.confirmPayment(params) { result in
+            switch result {
+            case .result(let r):    self.alert("Transaction \(r.status)")
+            case .declined(let d):  self.alert("Transaction declined \(d.status)")
+            case .pending:          self.alert("Transaction pending")
+            case .error(let e):     self.alert("Transaction error \(e)")
+            }
+        }
+    }
+}
+```
+
+That's it. Everything you need to confirm a payment is in those four objects:
+
+| Object | What it carries |
+|---|---|
+| `Card` | The raw card data the user entered. Call `validateCard()` before submitting. |
+| `CustomerParams` | Buyer details. |
+| `TransactionParams` | Per-transaction overrides (e.g. `order_info`, customer fields). |
+| `ConfirmPaymentParams` | Glues the above together with the `client_secret` from your backend. |
+
+### Suggested checklist
+
+1. Make sure you have a valid `client_secret` from your backend's `payment/new` call.
+2. Create the `MonriApi` instance once (see "One-time setup").
+3. Build the payment method (`Card`, `SavedCard`, `DirectPayment`, or `ApplePayPayment`) and call `.toPaymentMethodParams()` on it.
+4. Build `CustomerParams` from collected buyer details.
+5. Build `TransactionParams` from `customerParams` and override anything you want on top of what was sent in `payment/new`.
+6. Build `ConfirmPaymentParams(paymentId: clientSecret, paymentMethod: …, transaction: …)`.
+7. Call `monri.confirmPayment(params) { result in … }` and switch on the four cases.
+
+> **Note:** values set in `TransactionParams` and `CustomerParams` will **override** the corresponding values sent in `payment/new`.
+
+### CustomerParams reference
+
+| Attribute | Length | Type | Description |
+|---|---|---|---|
+| `fullName` | 3–30 | String | Buyer's full name |
+| `address`  | 3–100 | String | Buyer's address |
+| `city`     | 3–30  | String | Buyer's city |
+| `zip`      | 3–9   | String | Buyer's ZIP / postal code |
+| `country`  | 2     | String | Buyer's country – [ISO 3166-1 alpha-2](https://en.wikipedia.org/wiki/ISO_3166-1) |
+| `phone`    | 3–30  | String | Buyer's phone |
+| `email`    | 3–100 | String | Buyer's email |
+| `customerUuid` | – | String? | Optional Monri customer UUID, when paying for a saved customer |
+
+---
+
+## Other payment methods
+
+The integration is identical except for the `paymentMethod` you build. Construct the right payment method object and call `.toPaymentMethodParams()`.
+
+### Saved card (PAN token)
+
+Used to charge a card the user previously saved.
+
+```swift
+let savedCard = SavedCard(panToken: "c32b...bd02", cvc: "123")
+
+let params = ConfirmPaymentParams(
+    paymentId: response.clientSecret,
+    paymentMethod: savedCard.toPaymentMethodParams(),
+    transaction: TransactionParams.create().set(customerParams: customerParams)
+)
+monri.confirmPayment(params) { result in /* … */ }
+```
+
+### Direct payment (e.g. PayCek)
+
+```swift
+let direct = DirectPayment(paymentProvider: .PAY_CEK_HR)
+
+let params = ConfirmPaymentParams(
+    paymentId: response.clientSecret,
+    paymentMethod: direct.toPaymentMethodParams(),
+    transaction: TransactionParams.create().set(customerParams: customerParams)
+)
+monri.confirmPayment(params) { result in /* … */ }
+```
+
+### Apple Pay
+
+See [Apple Pay Integration](./ApplePayIntegration.md) for the full setup. The confirm call is the same — only the payment method changes:
+
+```swift
+let applePay = ApplePayPayment(paymentProvider: .APPLE_PAY)
+
+let params = ConfirmPaymentParams(
+    paymentId: response.clientSecret,
+    paymentMethod: applePay.toPaymentMethodParams(),
+    transaction: TransactionParams.create().set(customerParams: customerParams)
+)
+monri.confirmPayment(params) { result in /* … */ }
+```
+
+---
+
+## Handling the result
+
+The callback delivers a single `ConfirmPaymentResult`:
+
+| Case | When | What you typically do |
+|---|---|---|
+| `.result(PaymentResult)` | Payment finished. Inspect `r.status` (`approved`, `declined`, …) and `r.responseCode` / `r.responseMessage` for details. | Show success/failure UI; backend WebHook is the source of truth for fulfilment. |
+| `.declined(ConfirmPaymentDeclined)` | Payment was declined; `clientSecret` is returned so you can retry. | Prompt the user to try a different card. |
+| `.pending` | Asynchronous flow not yet finished. | Wait for the WebHook on your backend to deliver the final status. |
+| `.error(PaymentResultError)` | Something went wrong (network / parsing / `merchantIdMissing`). | Log and surface a generic error. |
+
+```swift
+monri.confirmPayment(params) { result in
+    switch result {
+    case .result(let r):
+        // r.status, r.amount, r.currency, r.orderNumber, r.responseCode, r.responseMessage
+        print("Payment finished: \(r.status)")
+    case .declined(let d):
+        print("Declined: \(d.status), retry with clientSecret=\(d.clientSecret)")
+    case .pending:
+        print("Pending – waiting for backend callback")
+    case .error(let e):
+        print("Error: \(e)")
+    }
+}
+```
+
+> A full integration example is included in the SDK example project — see [`Example/Monri/ViewController.swift`](https://github.com/MonriPayments/monri-ios/blob/master/Example/Monri/ViewController.swift) (`confirmPayment` IBAction).
+
+---
+
+## Step 3 (recommended) — Receive the result on your backend (WebHook)
+
+Although you can read the result inside the app via the callback, **the backend WebHook is the source of truth** for order fulfilment. The app may be killed before the result is delivered, network may drop, etc.
+
+### Requirements for the callback URL
+
+- Reachable over the public Internet
+- HTTPS
+- Configured on the merchant settings in the Monri dashboard (contact `support@monri.com` if you can't set it yourself)
+
+### How it works
+
+1. After Monri processes the transaction, we send a `POST` to your callback URL.
+2. You **validate** the request (see below).
+3. You update / fulfil the order.
+
+### Example payload
 
 ```json
 {
@@ -208,25 +460,65 @@ Body:
 }
 ```
 
-Headers:
+### Headers
 
-|header|value|
-|------|-----|
-|accept-encoding|gzip;q=1.0,deflate;q=0.6,identity;q=0.3|
-|authorization|WP3-callback d5e4528ad8a0e0f4262e518c663d5ff83cd4a8f381db68f9d30f99961409ceebb719c16d423757fc36c532b902c987012f5825dc8d32dde3a9b7ed95876be77a|
-|content-type|application/json|
-|http_authorization|WP3-callback d5e4528ad8a0e0f4262e518c663d5ff83cd4a8f381db68f9d30f99961409ceebb719c16d423757fc36c532b902c987012f5825dc8d32dde3a9b7ed95876be77a|
-|user-agent|Faraday v0.15.4|
-|content-length|621|
-|connection|keep-alive|
+| Header | Value |
+|---|---|
+| `accept-encoding` | `gzip;q=1.0,deflate;q=0.6,identity;q=0.3` |
+| `authorization` | `WP3-callback <digest>` |
+| `http_authorization` | `WP3-callback <digest>` |
+| `content-type` | `application/json` |
+| `user-agent` | `Faraday v0.15.4` |
+| `content-length` | `621` |
+| `connection` | `keep-alive` |
 
-Where `authorization` and `http_authorization` headers are created as:
+### Validating the request
 
-`digest = sha512(merchant_key + body)`
+```
+digest                     = sha512(merchant_key + raw_request_body)
+authorization_header_value = "WP3-callback " + digest
+```
 
-`authorization_header_value = WP3-callback digest`
+To verify:
 
-To check if request is valid check:
-- if authorization header schema is `WP3-callback`
-- extract digest as second part
-- verify digest
+1. Confirm the schema is `WP3-callback`.
+2. Extract the digest as the second part of the header.
+3. Recompute `sha512(merchant_key + body)` and compare in constant time.
+4. Reject the request if anything doesn't match.
+
+---
+
+## End-to-end summary
+
+```
+┌──────────────┐   payment/new    ┌──────────────┐
+│   iOS app    │ ───────────────► │   Backend    │
+│              │ ◄─────────────── │              │
+└──────┬───────┘  client_secret   └──────┬───────┘
+       │                                 │
+       │ confirmPayment(params)          │
+       ▼                                 │
+┌──────────────┐                         │
+│  Monri SDK   │ ──── 3DS / etc. ──┐     │
+└──────┬───────┘                   │     │
+       │ result/declined/          │     │
+       │ pending/error             │     │
+       ▼                           ▼     ▼
+   Update UI                 ┌──────────────┐
+                             │ Monri server │
+                             └──────┬───────┘
+                                    │ WebHook (POST)
+                                    ▼
+                             ┌──────────────┐
+                             │   Backend    │
+                             │ fulfils order │
+                             └──────────────┘
+```
+
+If you only do the bare minimum, that's:
+
+1. Implement `payment/new` on your backend.
+2. Implement the WebHook receiver on your backend (validate the digest, mark the order paid).
+3. In the app: build a `Card` (or `SavedCard` / `DirectPayment` / `ApplePayPayment`), wrap it in `ConfirmPaymentParams`, and call `monri.confirmPayment(params) { … }`.
+
+That is enough to take a payment end-to-end, including 3-D Secure.
