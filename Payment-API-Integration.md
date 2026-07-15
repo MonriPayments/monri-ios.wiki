@@ -330,6 +330,62 @@ That's it. Everything you need to confirm a payment is in those four objects:
 
 ---
 
+## BrowserInfo
+
+Since version **2.3.4**, `ConfirmPaymentParams` accepts an optional fourth parameter — `browserInfo` — carrying device/browser data used for 3DS2 authentication. It is sent to the Payment API as `browser_info` inside the `transaction` object.
+
+If you don't provide it, the SDK collects it automatically via `BrowserInfo.create()`, so **no code changes are required when upgrading**.
+
+| Property | Type | Auto-collected default (`BrowserInfo.create()`) |
+|---|---|---|
+| `screenWidth` | `Int` | Screen native bounds width (px) |
+| `screenHeight` | `Int` | Screen native bounds height (px) |
+| `colorDepth` | `Int` | `24` |
+| `userAgent` | `String` | `WKWebView` user agent |
+| `timeZoneOffset` | `Int` | Device time zone offset from UTC, in minutes |
+| `language` | `String` | Device locale language code |
+| `javaEnabled` | `Bool` | `false` |
+| `httpAccept` | `String` | `*/*` |
+| `httpUserAgent` | `String` | `WKWebView` user agent |
+| `httpAcceptLanguage` | `String` | Device locale language code |
+
+### Usage
+
+Default (recommended) — the SDK resolves everything for you:
+
+```swift
+let params = ConfirmPaymentParams(
+    paymentId: response.clientSecret,
+    paymentMethod: card.toPaymentMethodParams(),
+    transaction: transactionParams
+)
+```
+
+Providing your own values:
+
+```swift
+let browserInfo = BrowserInfo(
+    screenWidth: 1170,
+    screenHeight: 2532,
+    colorDepth: 24,
+    userAgent: "MyApp/1.0",
+    timeZoneOffset: -60,
+    language: "en",
+    javaEnabled: false,
+    httpAccept: "*/*",
+    httpUserAgent: "MyApp/1.0",
+    httpAcceptLanguage: "en"
+)
+
+let params = ConfirmPaymentParams(
+    paymentId: response.clientSecret,
+    paymentMethod: card.toPaymentMethodParams(),
+    transaction: transactionParams,
+    browserInfo: browserInfo
+)
+```
+---
+
 ## Other payment methods
 
 The integration is identical except for the `paymentMethod` you build. Construct the right payment method object and call `.toPaymentMethodParams()`.
